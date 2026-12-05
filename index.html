@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:5173">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sequenza</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <header id="toolbar">
+    <div class="group">
+      <button data-action="new" title="Ctrl+N">Nuovo</button>
+      <button data-action="open" title="Ctrl+O">Apri</button>
+      <button data-action="save" title="Ctrl+S">Salva</button>
+      <button data-action="saveAs" title="Ctrl+Maiusc+S">Salva con nome</button>
+    </div>
+    <div class="group">
+      <button data-action="undo" title="Annulla (Ctrl+Z)">↶</button>
+      <button data-action="redo" title="Ripeti (Ctrl+Y)">↷</button>
+    </div>
+    <div class="group">
+      <button data-action="zoomOut" title="Riduci (Ctrl+-)">−</button>
+      <button data-action="zoomReset" id="zoom" title="Zoom 100% (Ctrl+0)">100%</button>
+      <button data-action="zoomIn" title="Ingrandisci (Ctrl++)">+</button>
+    </div>
+    <div class="group">
+      <button data-action="footer" id="footer" class="toggle" title="Mostra o nasconde i partecipanti in fondo al diagramma">Attori in fondo</button>
+    </div>
+    <div class="group end">
+      <label><input type="checkbox" id="transparent"> Sfondo trasparente</label>
+      <button data-action="copy" title="Ctrl+Maiusc+C">Copia immagine</button>
+      <button data-action="png" class="primary">Esporta PNG</button>
+      <button data-action="svg">Esporta SVG</button>
+      <button data-action="pdf" title="Pagine A4, con i partecipanti ripetuti su ogni pagina">Esporta PDF</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="palette">
+      <h2>Partecipanti</h2>
+      <div id="kinds"></div>
+      <h2>Messaggio</h2>
+      <div id="types" class="segmented"></div>
+      <p class="hint">Trascina tra due linee, o in basso sulla stessa.</p>
+      <h2>Blocchi</h2>
+      <div id="blocks" class="segmented"></div>
+      <p class="hint">Racchiude il messaggio selezionato.</p>
+      <h2>Altro</h2>
+      <button data-action="note">+ Nota</button>
+      <button data-action="ref" title="Richiama un flusso descritto in un altro diagramma">+ Riferimento (ref)</button>
+      <button data-action="divider" title="Divide il flusso in fasi">+ Separatore di fase</button>
+      <label><input type="checkbox" id="autonumber"> Numera i messaggi</label>
+      <label title="Una chiamata sincrona attiva il destinatario fino alla sua risposta"><input type="checkbox" id="activations"> Barre di attivazione</label>
+    </aside>
+
+    <section id="board">
+      <div id="canvas"></div>
+      <div id="empty">
+        <strong>La lavagna è vuota</strong>
+        <span>Aggiungi i partecipanti dal pannello a sinistra, poi trascina da una linea all’altra per creare i messaggi.</span>
+        <button data-action="example">Apri un esempio</button>
+      </div>
+    </section>
+
+    <aside id="inspector"></aside>
+  </main>
+
+  <footer id="status"></footer>
+  <script type="module" src="./src/app.ts"></script>
+</body>
+</html>

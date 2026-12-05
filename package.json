@@ -1,0 +1,53 @@
+{
+  "name": "sequenza",
+  "productName": "Sequenza",
+  "version": "1.0.0",
+  "description": "Lavagna per creare sequence diagram",
+  "author": "Sequenza",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "dist": "npm run build && electron-builder --win nsis",
+    "icon": "electron scripts/make-icon.cjs"
+  },
+  "build": {
+    "appId": "local.sequenza.app",
+    "productName": "Sequenza",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Sequenza-Setup-${version}.${ext}"
+    },
+    "fileAssociations": [
+      {
+        "ext": "seqd",
+        "name": "Diagramma Sequenza",
+        "description": "Diagramma Sequenza",
+        "role": "Editor"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

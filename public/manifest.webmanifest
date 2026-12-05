@@ -1,0 +1,18 @@
+{
+  "name": "Sequenza",
+  "short_name": "Sequenza",
+  "description": "Lavagna per creare sequence diagram",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
