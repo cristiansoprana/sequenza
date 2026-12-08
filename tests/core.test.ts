@@ -3,10 +3,7 @@ import { example } from '../src/example';
 import { History } from '../src/history';
 import { insertionIndex, layoutDiagram, type Measure } from '../src/layout';
 import { findActivations } from '../src/activations';
-import {
-  addBlock, addParticipant, blockOwners, duplicateItem, emptyDiagram, moveItem, moveTo, parseDiagram, removeItem, removeParticipant, setBlockKind,
-  type Diagram,
-} from '../src/model';
+import { addBlock, addParticipant, blockOwners, duplicateItem, emptyDiagram, moveItem, moveTo, parseDiagram, removeItem, removeParticipant, setBlockKind, type Diagram, KINDS, KIND_LABELS } from '../src/model';
 import { paginate, pdfDocument, REPEATED_HEADER } from '../src/pdf';
 import { renderSvg } from '../src/render';
 
@@ -292,5 +289,38 @@ describe('participants at the bottom', () => {
       const end = paginate(l, height).pop()!;
       expect(end.y + end.height).toBeGreaterThanOrEqual(l.contentEnd);
     }
+  });
+});
+
+describe('participant colors', () => {
+  const colored = () => {
+    const d = structuredClone(example);
+    d.participants[2].color = '#b91c1c';
+    return d;
+  };
+
+  it('are saved and drawn on both headers', () => {
+    const d = colored();
+    expect(parseDiagram(JSON.stringify(d))).toEqual(d);
+    const svg = renderSvg(d, layoutDiagram(d, measure), { measure });
+    expect(svg.split('stroke="#b91c1c"').length - 1).toBe(2);
+    expect(svg).not.toContain('#15803d');
+  });
+
+  it('are rejected if they are not plain colors', () => {
+    const d = colored();
+    d.participants[2].color = '"/><script>';
+    expect(() => parseDiagram(JSON.stringify(d))).toThrow();
+  });
+});
+
+describe('participant kinds', () => {
+  it('are all saved, drawn and given a distinct name', () => {
+    const d = emptyDiagram();
+    for (const kind of KINDS) addParticipant(d, kind);
+    expect(parseDiagram(JSON.stringify(d))).toEqual(d);
+    const svg = renderSvg(d, layoutDiagram(d, measure), { measure });
+    for (const kind of KINDS) expect(svg).toContain(`>${KIND_LABELS[kind]}</text>`);
+    expect(svg).not.toContain('undefined');
   });
 });

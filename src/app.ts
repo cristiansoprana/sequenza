@@ -10,7 +10,7 @@ import {
 import { pdfDocument } from './pdf';
 import { platform } from './platform';
 import { setupWeb } from './web';
-import { COLORS, escapeXml, renderSvg } from './render';
+import { COLORS, escapeXml, participantColors, renderSvg } from './render';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector(selector) as T;
 const canvas = $('#canvas');
@@ -180,6 +180,42 @@ function note(content: string): HTMLElement {
   return p;
 }
 
+const SWATCHES: [string, string][] = [
+  ['Blu', '#1d4ed8'], ['Azzurro', '#0e7490'], ['Verde', '#15803d'], ['Giallo', '#a16207'], ['Arancione', '#c2410c'],
+  ['Rosso', '#b91c1c'], ['Rosa', '#be185d'], ['Viola', '#7e22ce'], ['Grigio', '#4b5563'], ['Nero', '#111827'],
+];
+
+function colorControl(participant: Participant): HTMLElement {
+  const group = document.createElement('div');
+  group.className = 'field';
+  const caption = document.createElement('span');
+  caption.textContent = 'Colore';
+  const grid = document.createElement('div');
+  grid.className = 'colors';
+  for (const [name, value] of SWATCHES) {
+    const b = button('', () => commit(() => (participant.color = value)));
+    b.title = name;
+    b.style.background = value;
+    b.setAttribute('aria-pressed', String(participant.color === value));
+    grid.append(b);
+  }
+  const custom = document.createElement('input');
+  custom.type = 'color';
+  custom.value = participantColors(participant)[1];
+  // The diagram follows while choosing; a single undo step is recorded at the end.
+  custom.addEventListener('input', () => {
+    participant.color = custom.value;
+    draw();
+    persist();
+  });
+  custom.addEventListener('change', () => commit());
+  const other = field('Altro colore', custom);
+  const reset = button('Colore predefinito', () => commit(() => delete participant.color));
+  reset.disabled = !participant.color;
+  group.append(caption, grid, other, reset);
+  return group;
+}
+
 function drawInspector(): void {
   inspector.replaceChildren();
   const people: [string, string][] = diagram.participants.map((p) => [p.id, p.name]);
@@ -196,6 +232,7 @@ function drawInspector(): void {
       heading('Partecipante'),
       field('Nome', textControl(participant.name, false, (v) => (participant.name = v))),
       field('Tipo', selectControl(participant.kind, KINDS.map((k) => [k, KIND_LABELS[k]]), (v) => (participant.kind = v as Kind))),
+      colorControl(participant),
       left,
       right,
       button('Elimina (Canc)', () => removeSelected(), 'danger'),
@@ -265,7 +302,7 @@ function drawInspector(): void {
     inspector.append(
       heading('Diagramma'),
       field('Titolo', textControl(diagram.title, false, (v) => (diagram.title = v))),
-      note('Seleziona un elemento per modificarlo. Doppio clic per cambiare il testo. Trascina partecipanti, messaggi e note per riordinarli.'),
+      note('Seleziona un elemento per modificarlo. Doppio clic per cambiare il testo. Trascina partecipanti, messaggi e note per riordinarli; le note anche da una colonna all’altra.'),
     );
   }
 }
@@ -376,6 +413,18 @@ function columnSlot(x: number): number {
   return i < 0 ? layout.columns.length : i;
 }
 
+/**
+ * Column a dragged note would end up over. It follows how far the note was moved,
+ * so that grabbing a wide note by its edge does not make it jump.
+ */
+function noteColumn(d: Drag) {
+  const note = findItem(d.id);
+  if (note?.type !== 'note') return null;
+  const origin = layout.columns.find((c) => c.participant.id === note.over)!;
+  const row = layout.rows.find((r) => r.item === note)!;
+  return { note, column: layout.columns[nearestColumn(layout, origin.x + d.x - d.startX)], width: row.textWidth, height: row.height - 12 };
+}
+
 function drawPreview(d: Drag): void {
   const line = (path: string) => preview(`<path d="${path}" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4"/>`);
   if (d.kind === 'link') {
@@ -387,7 +436,11 @@ function drawPreview(d: Drag): void {
     const back = b > a ? -10 : 10;
     line(a === b ? `${selfPath(a, a, y, a, y + 24)}l9 -5m-9 5l9 5` : `M${a} ${y}H${b}l${back} -6m${-back} 6l${back} 6`);
   } else if (d.kind === 'item') {
-    line(`M8 ${insertionY(layout, insertionIndex(layout, d.y))}H${layout.width - 8}`);
+    const y = insertionY(layout, insertionIndex(layout, d.y));
+    const target = noteColumn(d);
+    // A note also shows the column it is going to.
+    const box = target ? `M${target.column.x - target.width / 2} ${y + 6}h${target.width}v${target.height}h${-target.width}z` : '';
+    line(`M8 ${y}H${layout.width - 8}${box}`);
   } else {
     const slot = columnSlot(d.x);
     const before = layout.columns[slot - 1];
@@ -447,7 +500,12 @@ canvas.addEventListener('pointerup', () => {
   if (d.kind === 'participant') commit(() => moveTo(diagram.participants, d.id, columnSlot(d.x)));
   else if (d.kind === 'item') {
     let moved = true;
-    commit(() => (moved = moveItem(diagram, d.id, insertionIndex(layout, d.y))));
+    const target = noteColumn(d);
+    const index = insertionIndex(layout, d.y);
+    commit(() => {
+      moved = moveItem(diagram, d.id, index);
+      if (target) target.note.over = target.column.participant.id;
+    });
     status(moved ? '' : 'Spostamento non possibile: i blocchi non possono accavallarsi.', !moved);
   }
   else {
@@ -609,7 +667,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   const target = e.target as Element;
-  const typing = target.matches('input:not([type=checkbox]), textarea, select');
+  const typing = target.matches('input:not([type=checkbox]):not([type=color]), textarea, select');
   const key = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     let action: string | undefined;

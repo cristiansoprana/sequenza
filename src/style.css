@@ -24,15 +24,21 @@ aside { width: 200px; flex: none; display: flex; flex-direction: column; gap: 7p
 #inspector { width: 240px; border-left: 1px solid #e5e7eb; }
 h2 { margin: 8px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
 h2:first-child { margin-top: 0; }
-#kinds { display: flex; flex-direction: column; gap: 5px; }
-#kinds button { display: flex; align-items: center; gap: 8px; text-align: left; }
-.swatch { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; }
+#kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#kinds button { display: flex; align-items: center; gap: 6px; padding: 6px 7px; text-align: left; line-height: 1.2; }
+#kinds button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; }
 .segmented { display: flex; flex-direction: column; gap: 5px; }
 .segmented button { display: flex; justify-content: space-between; text-align: left; }
 .segmented button.active { background: #dbeafe; border-color: #2563eb; }
 #blocks { display: grid; grid-template-columns: 1fr 1fr; }
 #blocks button { justify-content: center; font-weight: 600; }
 .item.resize { cursor: ns-resize; }
+.colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.colors button { height: 28px; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px #d1d5db; }
+.colors button:hover:not(:disabled) { border-color: #fff; box-shadow: 0 0 0 2px #a5b4fc; }
+.colors button[aria-pressed="true"] { box-shadow: 0 0 0 3px #111827; }
+.field input[type=color] { height: 32px; padding: 2px; cursor: pointer; }
 .hint { margin: 0; color: #6b7280; line-height: 1.45; }
 
 .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }

@@ -1,5 +1,5 @@
 import { BAR_W, FONT, HEADER_H, LINE, refSpan, selfPath, SELF_W, TAB_W, type Block, type Column, type Layout, type Measure, type Row } from './layout';
-import type { Diagram, Kind } from './model';
+import type { Diagram, Kind, Participant } from './model';
 
 const INK = '#1f2937';
 const LIFELINE = '#9ca3af';
@@ -7,11 +7,24 @@ const ACCENT = '#2563eb';
 export const COLORS: Record<Kind, [fill: string, stroke: string]> = {
   actor: ['#fef3c7', '#b45309'],
   frontend: ['#dbeafe', '#1d4ed8'],
+  mobile: ['#e0f2fe', '#0369a1'],
+  backend: ['#ccfbf1', '#0f766e'],
   service: ['#dcfce7', '#15803d'],
   database: ['#f3e8ff', '#7e22ce'],
+  cache: ['#fee2e2', '#b91c1c'],
   queue: ['#ffedd5', '#c2410c'],
   external: ['#f3f4f6', '#4b5563'],
 };
+
+/** Light version of a color, for backgrounds. */
+function tint(color: string): string {
+  const channels = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return `#${channels.map((c) => Math.round(c + (255 - c) * 0.84).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function participantColors(p: Participant): [fill: string, stroke: string] {
+  return p.color ? [tint(p.color), p.color] : COLORS[p.kind];
+}
 
 export function escapeXml(s: string): string {
   return s
@@ -27,10 +40,10 @@ function text(x: number, y: number, content: string, attrs = ''): string {
 }
 
 /** Distance between the top of a header and the top of its shape, where a lifeline from above ends. */
-const SHAPE_TOP: Record<Kind, number> = { actor: 3, frontend: 16, service: 24, database: 8, queue: 22, external: 24 };
+const SHAPE_TOP: Record<Kind, number> = { actor: 3, frontend: 16, mobile: 8, backend: 8, service: 24, database: 8, cache: 12, queue: 22, external: 24 };
 
 function header(c: Column, top: number, selected: boolean): string {
-  const [fill, stroke] = COLORS[c.participant.kind];
+  const [fill, stroke] = participantColors(c.participant);
   const w = c.width;
   const x = c.x - w / 2;
   const style = `fill="${fill}" stroke="${selected ? ACCENT : stroke}" stroke-width="${selected ? 3 : 1.5}"`;
@@ -53,6 +66,28 @@ function header(c: Column, top: number, selected: boolean): string {
         `<path d="M${x} ${top + 32}h${w}" stroke="${stroke}" stroke-width="1"/>` +
         [10, 19, 28].map((o) => `<circle cx="${x + o}" cy="${top + 24}" r="2.5" fill="${stroke}"/>`).join('') +
         name(bottom - 17)
+      );
+    case 'mobile':
+      // A phone, as wide as its name needs: earpiece on top, home bar at the bottom.
+      return (
+        `<rect x="${x}" y="${top + 8}" width="${w}" height="${HEADER_H - 8}" rx="17" ${style}/>` +
+        `<path d="M${c.x - 11} ${top + 18}h22M${c.x - 17} ${bottom - 8}h34" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>` +
+        name(bottom - 24)
+      );
+    case 'backend':
+      // A server: two rack units above the name, each with its lights and vent.
+      return (
+        `<rect x="${x}" y="${top + 8}" width="${w}" height="${HEADER_H - 8}" rx="6" ${style}/>` +
+        `<path d="M${x} ${top + 23}h${w}M${x} ${top + 38}h${w}M${x + w - 28} ${top + 15.5}h18M${x + w - 28} ${top + 30.5}h18" fill="none" stroke="${stroke}" stroke-width="1.2"/>` +
+        [15.5, 30.5].map((y) => [11, 20].map((o) => `<circle cx="${x + o}" cy="${top + y}" r="2.5" fill="${stroke}"/>`).join('')).join('') +
+        name(bottom - 14)
+      );
+    case 'cache':
+      // A box marked with a lightning bolt, for fast memory.
+      return (
+        `<rect x="${x}" y="${top + 12}" width="${w}" height="${HEADER_H - 12}" rx="9" ${style}/>` +
+        `<path d="M${c.x + 3} ${top + 18}l-10 13h6l-2 11l10-14h-6z" fill="${stroke}"/>` +
+        name(bottom - 13)
       );
     case 'database':
       return (

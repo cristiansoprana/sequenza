@@ -1,4 +1,4 @@
-export const KINDS = ['actor', 'frontend', 'service', 'database', 'queue', 'external'] as const;
+export const KINDS = ['actor', 'frontend', 'mobile', 'backend', 'service', 'database', 'cache', 'queue', 'external'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const MESSAGE_TYPES = ['sync', 'async', 'reply'] as const;
@@ -21,8 +21,11 @@ export const hasBranches = (kind: BlockKind) => kind === 'alt' || kind === 'par'
 export const KIND_LABELS: Record<Kind, string> = {
   actor: 'Utente',
   frontend: 'Frontend',
+  mobile: 'App mobile',
+  backend: 'Backend',
   service: 'Servizio',
   database: 'Database',
+  cache: 'Cache',
   queue: 'Coda',
   external: 'Sistema esterno',
 };
@@ -37,6 +40,8 @@ export interface Participant {
   id: string;
   name: string;
   kind: Kind;
+  /** Replaces the color of the kind, as #rrggbb. */
+  color?: string;
 }
 
 export interface Message {
@@ -159,10 +164,13 @@ export function parseDiagram(text: string): Diagram {
   // Ids end up inside SVG attributes, so only plain ones are accepted.
   const id = (v: unknown): string => (/^[\w-]+$/.test(str(v)) ? (v as string) : fail());
 
+  // Colors end up inside SVG attributes too.
+  const color = (v: unknown): string => (/^#[0-9a-f]{6}$/i.test(str(v)) ? (v as string) : fail());
   const participants: Participant[] = data.participants.map((p: any) => ({
     id: id(p?.id),
     name: str(p.name),
     kind: KINDS.includes(p.kind) ? p.kind : fail(),
+    ...(p.color === undefined ? {} : { color: color(p.color) }),
   }));
   const known = new Set(participants.map((p) => p.id));
   const ref = (v: unknown): string => (known.has(v as string) ? (v as string) : fail());
