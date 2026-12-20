@@ -1,5 +1,8 @@
-export const KINDS = ['actor', 'frontend', 'mobile', 'backend', 'service', 'database', 'cache', 'queue', 'external'] as const;
+export const KINDS = ['actor', 'frontend', 'backend', 'service', 'database', 'queue', 'external'] as const;
 export type Kind = (typeof KINDS)[number];
+
+/** Kinds of earlier versions, turned into the closest one when a file is opened. */
+const RETIRED_KINDS: Record<string, Kind> = { mobile: 'frontend', cache: 'database' };
 
 export const MESSAGE_TYPES = ['sync', 'async', 'reply'] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
@@ -21,13 +24,11 @@ export const hasBranches = (kind: BlockKind) => kind === 'alt' || kind === 'par'
 export const KIND_LABELS: Record<Kind, string> = {
   actor: 'Utente',
   frontend: 'Frontend',
-  mobile: 'App mobile',
   backend: 'Backend',
   service: 'Servizio',
   database: 'Database',
-  cache: 'Cache',
   queue: 'Coda',
-  external: 'Sistema esterno',
+  external: 'Servizio esterno',
 };
 
 export const TYPE_LABELS: Record<MessageType, string> = {
@@ -44,6 +45,14 @@ export interface Participant {
   color?: string;
 }
 
+/** A part of what a message carries, too long to be written on the diagram. */
+export interface Detail {
+  title: string;
+  body: string;
+  /** The body is indented JSON. */
+  json?: boolean;
+}
+
 export interface Message {
   id: string;
   type: 'message';
@@ -51,6 +60,8 @@ export interface Message {
   to: string;
   style: MessageType;
   label: string;
+  /** Shown beside the diagram when the message is selected. */
+  details?: Detail[];
 }
 
 export interface Note {
@@ -166,10 +177,11 @@ export function parseDiagram(text: string): Diagram {
 
   // Colors end up inside SVG attributes too.
   const color = (v: unknown): string => (/^#[0-9a-f]{6}$/i.test(str(v)) ? (v as string) : fail());
+  const kind = (v: any): Kind => (KINDS.includes(v) ? v : v === 'mobile' || v === 'cache' ? RETIRED_KINDS[v] : fail());
   const participants: Participant[] = data.participants.map((p: any) => ({
     id: id(p?.id),
     name: str(p.name),
-    kind: KINDS.includes(p.kind) ? p.kind : fail(),
+    kind: kind(p.kind),
     ...(p.color === undefined ? {} : { color: color(p.color) }),
   }));
   const known = new Set(participants.map((p) => p.id));
@@ -185,7 +197,11 @@ export function parseDiagram(text: string): Diagram {
     if (i?.type === 'else' || i?.type === 'close') return { id: id(i.id), type: i.type, label: str(i.label) };
     if (i?.type === 'note') return { id: id(i.id), type: 'note', over: ref(i.over), label: str(i.label) };
     if (i?.type !== 'message' || !MESSAGE_TYPES.includes(i.style)) return fail();
-    return { id: id(i.id), type: 'message', from: ref(i.from), to: ref(i.to), style: i.style, label: str(i.label) };
+    const message: Item = { id: id(i.id), type: 'message', from: ref(i.from), to: ref(i.to), style: i.style, label: str(i.label) };
+    if (i.details === undefined) return message;
+    if (!Array.isArray(i.details)) return fail();
+    const details = i.details.map((d: any) => ({ title: str(d?.title), body: str(d?.body), ...(d.json === true ? { json: true } : {}) }));
+    return { ...message, details };
   });
 
   if (!blockOwners(items)) fail();
@@ -280,7 +296,7 @@ export function duplicateItem(d: Diagram, id: string): string | null {
   const type = d.items[start]?.type;
   if (!type || type === 'else' || type === 'close') return null;
   const end = type === 'open' ? blockRange(d.items, id)[1] : start;
-  const copies = d.items.slice(start, end + 1).map((i) => ({ ...i, id: newId() }));
+  const copies = d.items.slice(start, end + 1).map((i) => ({ ...structuredClone(i), id: newId() }));
   d.items.splice(end + 1, 0, ...copies);
   return copies[0].id;
 }

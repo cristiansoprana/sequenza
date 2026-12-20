@@ -39,6 +39,25 @@ h2:first-child { margin-top: 0; }
 .colors button:hover:not(:disabled) { border-color: #fff; box-shadow: 0 0 0 2px #a5b4fc; }
 .colors button[aria-pressed="true"] { box-shadow: 0 0 0 3px #111827; }
 .field input[type=color] { height: 32px; padding: 2px; cursor: pointer; }
+dialog { width: 480px; max-width: calc(100vw - 32px); padding: 0; border: 1px solid #d1d5db; border-radius: 10px; color: inherit; box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+dialog::backdrop { background: rgb(17 24 39 / .4); }
+.har { display: flex; flex-direction: column; gap: 12px; padding: 18px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.har h3 { margin: 0; font-size: 15px; }
+.har .caption { margin-bottom: -6px; color: #6b7280; }
+.hosts { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 6px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+#inspector.wide { width: min(440px, 40vw); }
+.detail { display: flex; flex-direction: column; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; }
+.detail header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 4px 3px 10px; background: #f3f4f6; font-weight: 600; }
+.detail header button { padding: 2px 8px; margin-left: 4px; font-weight: 400; }
+.detail pre { margin: 0; padding: 8px 10px; font: 12px/1.5 Consolas, 'Courier New', monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; min-height: 34px; cursor: text; }
+.detail pre:focus { outline: 2px solid #2563eb; outline-offset: -2px; }
+.json-key { color: #1d4ed8; }
+.json-string { color: #15803d; }
+.json-number { color: #c2410c; }
+.json-literal { color: #7e22ce; }
+.group-fields { display: flex; flex-direction: column; gap: 12px; }
+.group-fields[hidden] { display: none; }
 .hint { margin: 0; color: #6b7280; line-height: 1.45; }
 
 .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }

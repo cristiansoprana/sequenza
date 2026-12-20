@@ -5,21 +5,19 @@ const INK = '#1f2937';
 const LIFELINE = '#9ca3af';
 const ACCENT = '#2563eb';
 export const COLORS: Record<Kind, [fill: string, stroke: string]> = {
-  actor: ['#fef3c7', '#b45309'],
-  frontend: ['#dbeafe', '#1d4ed8'],
-  mobile: ['#e0f2fe', '#0369a1'],
-  backend: ['#ccfbf1', '#0f766e'],
-  service: ['#dcfce7', '#15803d'],
-  database: ['#f3e8ff', '#7e22ce'],
-  cache: ['#fee2e2', '#b91c1c'],
-  queue: ['#ffedd5', '#c2410c'],
-  external: ['#f3f4f6', '#4b5563'],
+  actor: ['#fde68a', '#a16207'],
+  frontend: ['#bfdbfe', '#1d4ed8'],
+  backend: ['#fecaca', '#dc2626'],
+  service: ['#bbf7d0', '#15803d'],
+  database: ['#e9d5ff', '#7e22ce'],
+  queue: ['#a5f3fc', '#0e7490'],
+  external: ['#e5e7eb', '#4b5563'],
 };
 
 /** Light version of a color, for backgrounds. */
 function tint(color: string): string {
   const channels = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  return `#${channels.map((c) => Math.round(c + (255 - c) * 0.84).toString(16).padStart(2, '0')).join('')}`;
+  return `#${channels.map((c) => Math.round(c + (255 - c) * 0.65).toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function participantColors(p: Participant): [fill: string, stroke: string] {
@@ -40,21 +38,26 @@ function text(x: number, y: number, content: string, attrs = ''): string {
 }
 
 /** Distance between the top of a header and the top of its shape, where a lifeline from above ends. */
-const SHAPE_TOP: Record<Kind, number> = { actor: 3, frontend: 16, mobile: 8, backend: 8, service: 24, database: 8, cache: 12, queue: 22, external: 24 };
+const SHAPE_TOP: Record<Kind, number> = { actor: 3, frontend: 16, backend: 16, service: 24, database: 8, queue: 22, external: 24 };
 
-function header(c: Column, top: number, selected: boolean): string {
+/** A frame marks the selection, so that the chosen color stays visible while choosing it. */
+function selectionFrame(c: Column, top: number): string {
+  return `<rect x="${c.x - c.width / 2 - 5}" y="${top - 5}" width="${c.width + 10}" height="${HEADER_H + 10}" rx="10" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="6 4"/>`;
+}
+
+function header(c: Column, top: number): string {
   const [fill, stroke] = participantColors(c.participant);
   const w = c.width;
   const x = c.x - w / 2;
-  const style = `fill="${fill}" stroke="${selected ? ACCENT : stroke}" stroke-width="${selected ? 3 : 1.5}"`;
+  const style = `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`;
   const name = (y: number) => text(c.x, y, c.participant.name, `text-anchor="middle" font-size="14" font-weight="600" fill="${INK}"`);
   const bottom = top + HEADER_H;
 
   switch (c.participant.kind) {
     case 'actor': {
-      const line = `fill="none" stroke="${selected ? ACCENT : stroke}" stroke-width="2" stroke-linecap="round"`;
+      const line = `fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"`;
       return (
-        `<rect x="${x}" y="${top}" width="${w}" height="${HEADER_H}" rx="8" fill="${selected ? fill : 'transparent'}"/>` +
+        `<rect x="${x}" y="${top}" width="${w}" height="${HEADER_H}" rx="8" fill="transparent"/>` +
         `<circle cx="${c.x}" cy="${top + 13}" r="9" ${style}/>` +
         `<path d="M${c.x} ${top + 22}v17M${c.x - 13} ${top + 29}h26M${c.x} ${top + 39}l-11 13M${c.x} ${top + 39}l11 13" ${line}/>` +
         name(bottom - 6)
@@ -67,27 +70,16 @@ function header(c: Column, top: number, selected: boolean): string {
         [10, 19, 28].map((o) => `<circle cx="${x + o}" cy="${top + 24}" r="2.5" fill="${stroke}"/>`).join('') +
         name(bottom - 17)
       );
-    case 'mobile':
-      // A phone, as wide as its name needs: earpiece on top, home bar at the bottom.
-      return (
-        `<rect x="${x}" y="${top + 8}" width="${w}" height="${HEADER_H - 8}" rx="17" ${style}/>` +
-        `<path d="M${c.x - 11} ${top + 18}h22M${c.x - 17} ${bottom - 8}h34" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>` +
-        name(bottom - 24)
-      );
     case 'backend':
-      // A server: two rack units above the name, each with its lights and vent.
+      // A box as tall as the frontend one, marked with a small two unit server.
       return (
-        `<rect x="${x}" y="${top + 8}" width="${w}" height="${HEADER_H - 8}" rx="6" ${style}/>` +
-        `<path d="M${x} ${top + 23}h${w}M${x} ${top + 38}h${w}M${x + w - 28} ${top + 15.5}h18M${x + w - 28} ${top + 30.5}h18" fill="none" stroke="${stroke}" stroke-width="1.2"/>` +
-        [15.5, 30.5].map((y) => [11, 20].map((o) => `<circle cx="${x + o}" cy="${top + y}" r="2.5" fill="${stroke}"/>`).join('')).join('') +
+        `<rect x="${x}" y="${top + 16}" width="${w}" height="${HEADER_H - 16}" rx="7" ${style}/>` +
+        [23, 33].map((y) =>
+          `<rect x="${c.x - 13}" y="${top + y}" width="26" height="8" rx="2" fill="#ffffff" stroke="${stroke}" stroke-width="1.2"/>` +
+          `<circle cx="${c.x - 8}" cy="${top + y + 4}" r="1.5" fill="${stroke}"/>` +
+          `<path d="M${c.x} ${top + y + 4}h8" stroke="${stroke}" stroke-width="1.2"/>`,
+        ).join('') +
         name(bottom - 14)
-      );
-    case 'cache':
-      // A box marked with a lightning bolt, for fast memory.
-      return (
-        `<rect x="${x}" y="${top + 12}" width="${w}" height="${HEADER_H - 12}" rx="9" ${style}/>` +
-        `<path d="M${c.x + 3} ${top + 18}l-10 13h6l-2 11l10-14h-6z" fill="${stroke}"/>` +
-        name(bottom - 13)
       );
     case 'database':
       return (
@@ -293,13 +285,13 @@ export function renderSvg(d: Diagram, layout: Layout, options: RenderOptions): s
     );
   }
   for (const c of layout.columns) {
-    const body = header(c, layout.headerTop, c.participant.id === selected);
+    const body = header(c, layout.headerTop) + (c.participant.id === selected ? selectionFrame(c, layout.headerTop) : '');
     out.push(interactive ? `<g class="participant" data-participant="${c.participant.id}">${body}</g>` : body);
   }
   if (interactive) out.push('</g>');
   if (layout.footerTop !== null) {
     for (const c of layout.columns) {
-      const body = header(c, layout.footerTop, c.participant.id === selected);
+      const body = header(c, layout.footerTop) + (c.participant.id === selected ? selectionFrame(c, layout.footerTop) : '');
       out.push(interactive ? `<g class="participant" data-participant="${c.participant.id}">${body}</g>` : body);
     }
   }

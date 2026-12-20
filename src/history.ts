@@ -9,7 +9,9 @@ export class History {
   push(next: string): boolean {
     if (next === this.current) return false;
     this.past.push(this.current);
-    if (this.past.length > 200) this.past.shift();
+    // Also bounded in size: a diagram made from a HAR file can be large.
+    let size = this.past.reduce((n, s) => n + s.length, 0);
+    while (this.past.length > 200 || (this.past.length > 1 && size > 50_000_000)) size -= this.past.shift()!.length;
     this.current = next;
     this.future = [];
     return true;

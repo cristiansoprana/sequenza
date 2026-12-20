@@ -324,3 +324,28 @@ describe('participant kinds', () => {
     expect(svg).not.toContain('undefined');
   });
 });
+
+describe('retired participant kinds', () => {
+  it('are turned into the closest one when a file is opened', () => {
+    const d = emptyDiagram();
+    addParticipant(d, 'service');
+    addParticipant(d, 'service');
+    const old = JSON.stringify(d).replace('"service"', '"mobile"').replace('"service"', '"cache"');
+    expect(parseDiagram(old).participants.map((p) => p.kind)).toEqual(['frontend', 'database']);
+    expect(() => parseDiagram(JSON.stringify(d).replace('"service"', '"toString"'))).toThrow();
+  });
+});
+
+describe('message details', () => {
+  it('are not shared between a message and its copy', () => {
+    const d = structuredClone(example);
+    const original = d.items.find((i) => i.type === 'message')!;
+    if (original.type !== 'message') return;
+    original.details = [{ title: 'Campi', body: 'id' }];
+    const copyId = duplicateItem(d, original.id);
+    const copy = d.items.find((i) => i.id === copyId)!;
+    expect(copy.type === 'message' && copy.details).toEqual(original.details);
+    original.details[0].body = 'altro';
+    expect(copy.type === 'message' && copy.details![0].body).toBe('id');
+  });
+});

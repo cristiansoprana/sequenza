@@ -3,11 +3,11 @@ import { svgToPng } from './export';
 import { History } from './history';
 import { FONT, HEADER_H, insertionIndex, insertionY, isMultiline, layoutDiagram, nearestColumn, selfPath, type Layout, type Measure } from './layout';
 import {
-  addBlock, addBranch, addParticipant, BLOCK_KINDS, BLOCK_LABELS, blockOwners, duplicateItem, emptyDiagram, hasBranches, KIND_LABELS, KINDS,
-  MESSAGE_TYPES, moveItem, moveTo, newId, parseDiagram, removeItem, removeParticipant, setBlockKind, TYPE_LABELS,
-  type BlockKind, type Diagram, type Item, type Kind, type MessageType, type Participant,
+  addBlock, addBranch, addParticipant, BLOCK_KINDS, BLOCK_LABELS, blockOwners, duplicateItem, emptyDiagram, hasBranches, KIND_LABELS, KINDS, MESSAGE_TYPES, moveItem, moveTo, newId, parseDiagram, removeItem, removeParticipant, setBlockKind, TYPE_LABELS, type BlockKind, type Diagram, type Item, type Kind, type MessageType, type Participant, type Detail, type Message,
 } from './model';
 import { pdfDocument } from './pdf';
+import { detailBoxes } from './details';
+import { askHarImport, chooseFile } from './har-import';
 import { platform } from './platform';
 import { setupWeb } from './web';
 import { COLORS, escapeXml, participantColors, renderSvg } from './render';
@@ -96,7 +96,13 @@ canvas.addEventListener('scroll', stickHeaders);
 window.addEventListener('resize', stickHeaders);
 
 function persist(): void {
-  localStorage.setItem(DRAFT, JSON.stringify({ content: serialize(diagram), filePath, fileName, saved }));
+  try {
+    localStorage.setItem(DRAFT, JSON.stringify({ content: serialize(diagram), filePath, fileName, saved }));
+  } catch {
+    // An older draft would be worse than none.
+    localStorage.removeItem(DRAFT);
+    status('Diagramma troppo grande per la copia di recupero automatica: salvalo su file.', true);
+  }
   platform.setState(`${isDirty() ? '• ' : ''}${fileName ?? 'Senza nome'} - Sequenza`, isDirty());
 }
 
@@ -181,8 +187,8 @@ function note(content: string): HTMLElement {
 }
 
 const SWATCHES: [string, string][] = [
-  ['Blu', '#1d4ed8'], ['Azzurro', '#0e7490'], ['Verde', '#15803d'], ['Giallo', '#a16207'], ['Arancione', '#c2410c'],
-  ['Rosso', '#b91c1c'], ['Rosa', '#be185d'], ['Viola', '#7e22ce'], ['Grigio', '#4b5563'], ['Nero', '#111827'],
+  ['Rosso', '#dc2626'], ['Arancione', '#f97316'], ['Giallo', '#eab308'], ['Verde', '#16a34a'], ['Turchese', '#06b6d4'],
+  ['Blu', '#2563eb'], ['Viola', '#9333ea'], ['Rosa', '#ec4899'], ['Marrone', '#92400e'], ['Grigio', '#6b7280'],
 ];
 
 function colorControl(participant: Participant): HTMLElement {
@@ -216,8 +222,42 @@ function colorControl(participant: Participant): HTMLElement {
   return group;
 }
 
+/** The optional boxes of a message: the ones it has, and the buttons for the others. */
+function detailControls(message: Message): HTMLElement[] {
+  // API calls have an address, parameters and a body; calls between internal components have fields.
+  const titles = message.style === 'reply' ? ['Esito', 'Corpo', 'Campi'] : ['Indirizzo', 'Parametri', 'Corpo', 'Campi'];
+  const details = message.details ?? [];
+  const boxes = detailBoxes(details, {
+    typed: persist,
+    done: () => commit(undefined, true),
+    copied: () => status('Copiato negli appunti.'),
+    remove: (detail) =>
+      commit(() => {
+        details.splice(details.indexOf(detail), 1);
+        if (!details.length) delete message.details;
+      }),
+    invalidJson: (title) => status(`${title}: il testo non è un JSON valido, l’ho lasciato com’è.`, true),
+  });
+  const missing = titles.filter((title) => !details.some((d) => d.title === title));
+  const add = missing.map((title) =>
+    button(`+ ${title}`, () => {
+      commit(() => {
+        const list = (message.details ??= []);
+        list.push({ title, body: '', ...(title === 'Corpo' ? { json: true } : {}) });
+        list.sort((x, y) => titles.indexOf(x.title) - titles.indexOf(y.title));
+      });
+      // Ready to be written in.
+      const added = message.details!.findIndex((d) => d.title === title);
+      inspector.querySelectorAll<HTMLElement>('.detail pre')[added]?.focus();
+    }),
+  );
+  return [...boxes, ...add];
+}
+
 function drawInspector(): void {
   inspector.replaceChildren();
+  // Wider for the whole diagram, not per selection: the drawing must not move when clicking a message.
+  inspector.classList.toggle('wide', diagram.items.some((i) => i.type === 'message' && i.details));
   const people: [string, string][] = diagram.participants.map((p) => [p.id, p.name]);
   const participant = findParticipant(selected);
   const item = findItem(selected);
@@ -238,16 +278,16 @@ function drawInspector(): void {
       button('Elimina (Canc)', () => removeSelected(), 'danger'),
     );
   } else if (item?.type === 'message') {
-    inspector.append(
-      heading('Messaggio'),
-      field('Testo', textControl(item.label, true, (v) => (item.label = v))),
+    const label = field('Testo sulla freccia', textControl(item.label, true, (v) => (item.label = v)));
+    const controls = [
       field('Tipo', selectControl(item.style, MESSAGE_TYPES.map((t) => [t, TYPE_LABELS[t]]), (v) => (item.style = v as MessageType))),
-      field('Da', selectControl(item.from, people, (v) => (item.from = v))),
-      field('A', selectControl(item.to, people, (v) => (item.to = v))),
       button('Inverti direzione', () => commit(() => ([item.from, item.to] = [item.to, item.from]))),
       button('Duplica (Ctrl+D)', duplicateSelected),
       button('Elimina (Canc)', () => removeSelected(), 'danger'),
-    );
+    ];
+    const kind = item.style === 'reply' ? 'Risposta' : 'Richiesta';
+    if (item.details) inspector.append(heading(kind), label, ...detailControls(item), heading('Messaggio'), ...controls);
+    else inspector.append(heading('Messaggio'), label, ...controls, heading(`Dettagli della ${kind.toLowerCase()} (facoltativi)`), ...detailControls(item));
   } else if (item?.type === 'ref') {
     inspector.append(
       heading('Riferimento'),
@@ -619,6 +659,17 @@ const actions: Record<string, () => unknown> = {
     const file = await platform.open();
     if (file) load(parseDiagram(file.content), file.path, file.name);
   },
+  importHar: async () => {
+    const file = await chooseFile('.har,.json,application/json');
+    if (!file) return;
+    const next = await askHarImport(await file.text(), file.name);
+    if (!next || !(await mayDiscard())) return;
+    load(next, null, null);
+    // Not saved yet: closing the application must ask about it.
+    saved = serialize(emptyDiagram());
+    persist();
+    status(`Diagramma creato da ${file.name}. Salvalo per non perderlo.`);
+  },
   example: () => commit(() => (diagram = structuredClone(example))),
   save: () => save(),
   saveAs: () => save(true),
@@ -667,7 +718,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   const target = e.target as Element;
-  const typing = target.matches('input:not([type=checkbox]):not([type=color]), textarea, select');
+  const typing = target.matches('input:not([type=checkbox]):not([type=color]), textarea, select, [contenteditable]');
   const key = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     let action: string | undefined;
